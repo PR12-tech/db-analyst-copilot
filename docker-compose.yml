@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: db-analyst-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${ANALYTICAL_DB_NAME}
+      POSTGRES_USER: ${ANALYTICAL_DB_USER}
+      POSTGRES_PASSWORD: ${ANALYTICAL_DB_PASSWORD}
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analyst_user -d db_analyst"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app-postgres:
+    image: postgres:17
+    container_name: db-analyst-app-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${APP_DB_NAME}
+      POSTGRES_USER: ${APP_DB_USER}
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD}
+
+    ports:
+      - "5434:5432"
+
+    volumes:
+      - app_postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${APP_DB_USER} -d ${APP_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  app_postgres_data:
