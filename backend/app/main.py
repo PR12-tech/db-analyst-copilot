@@ -4,11 +4,13 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import health_router
+from app.api.routes import auth_router, health_router, users_router
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import get_logger, setup_logging
+from app.core.rate_limit import limiter
 from app.db.session import engine
 
 setup_logging()
@@ -37,8 +39,17 @@ app = FastAPI(
     debug=settings.DEBUG,
     lifespan=lifespan,
 )
+app.state.limiter = limiter
 
 register_exception_handlers(app)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", settings.CSRF_HEADER_NAME],
+)
 
 
 @app.middleware("http")
@@ -66,6 +77,8 @@ async def request_logging_middleware(
 
 
 app.include_router(health_router)
+app.include_router(auth_router)
+app.include_router(users_router)
 
 
 @app.get("/", tags=["Root"])

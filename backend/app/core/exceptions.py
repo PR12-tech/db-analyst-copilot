@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -35,12 +36,14 @@ class AppException(Exception):
         status_code: int = status.HTTP_400_BAD_REQUEST,
         code: str = "application_error",
         details: Any | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.status_code = status_code
         self.code = code
         self.details = details
+        self.headers = headers
 
 
 def _build_error_payload(
@@ -84,6 +87,28 @@ def register_exception_handlers(app: FastAPI) -> None:
                 message=exc.message,
                 details=exc.details,
             ),
+            headers=exc.headers,
+        )
+
+    @app.exception_handler(RateLimitExceeded)
+    async def handle_rate_limit_exception(
+        request: Request,
+        exc: RateLimitExceeded,
+    ) -> JSONResponse:
+        logger.warning(
+            "Rate limit exceeded on %s %s",
+            request.method,
+            request.url.path,
+        )
+        headers = getattr(exc, "headers", None) or {}
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content=_build_error_payload(
+                request,
+                code="rate_limit_exceeded",
+                message="Too many requests. Please try again later.",
+            ),
+            headers=headers,
         )
 
     @app.exception_handler(StarletteHTTPException)

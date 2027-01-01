@@ -8,15 +8,23 @@ _URL_CREDENTIAL_PATTERN = re.compile(
     r"([a-zA-Z][a-zA-Z0-9+.-]*://[^:/\s@]+:)([^@\s]+)(@)"
 )
 _SECRET_KV_PATTERN = re.compile(
-    r"(?i)\b(password|passwd|secret|token|api_key|encryption_key|authorization)\s*([=:])\s*([^\s,;'\"]+)"
+    r"(?i)\b(password|passwd|secret|token|refresh_token|access_token|api_key|encryption_key|authorization|jwt_secret_key|smtp_password)\s*([=:])\s*([^\s,;'\"]+)"
+)
+_JSON_SECRET_PATTERN = re.compile(
+    r'(?i)"(password|passwd|secret|token|refresh_token|access_token|api_key|encryption_key|authorization)"\s*:\s*"([^"]*)"'
+)
+_QUERY_TOKEN_PATTERN = re.compile(
+    r"(?i)([?&](?:token|access_token|refresh_token|reset_token|code)=)([^&\s]+)"
 )
 _BEARER_PATTERN = re.compile(r"(?i)\b(Bearer\s+)([A-Za-z0-9\-._~+/]+=*)")
 
 
 def sanitize_log_text(text: str) -> str:
-    """Mask URL passwords, secret key-value pairs, and bearer tokens."""
+    """Mask URL passwords, secret key-value pairs, JSON/query secrets, and bearer tokens."""
     masked = _URL_CREDENTIAL_PATTERN.sub(r"\1***\3", text)
     masked = _BEARER_PATTERN.sub(r"\1***", masked)
+    masked = _QUERY_TOKEN_PATTERN.sub(r"\1***", masked)
+    masked = _JSON_SECRET_PATTERN.sub(r'"\1": "***"', masked)
     masked = _SECRET_KV_PATTERN.sub(r"\1\2***", masked)
     return masked
 
